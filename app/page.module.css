@@ -1,0 +1,165 @@
+.container {
+  position: relative;
+  width: 100%;
+  background: radial-gradient(circle at 75% 50%, rgba(212, 175, 55, 0.08) 0%, #0B0B0B 50%);
+  background-color: #0B0B0B;
+}
+
+.noiseOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  opacity: 0.03;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2.5rem 5rem;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.logo {
+  font-family: 'Inter', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: #ffffff;
+  pointer-events: auto;
+}
+
+.navLinks {
+  display: flex;
+  gap: 3rem;
+  pointer-events: auto;
+  margin-right: 15rem; /* Pushes it towards the center-right similar to reference image */
+}
+
+.navLinks a {
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: color 0.3s ease;
+}
+
+.navLinks a:hover {
+  color: #D4AF37;
+}
+
+.heroContent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.textColumn {
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  padding-left: 8rem;
+}
+
+.heading {
+  font-family: 'Inter', sans-serif;
+  font-size: 4.5rem;
+  line-height: 1.1;
+  font-weight: 300;
+  margin: 0 0 1rem 0;
+  color: #ffffff;
+}
+
+.subtext {
+  font-size: 1.25rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0 0 3rem 0;
+  font-weight: 300;
+  letter-spacing: 0.05em;
+}
+
+.button {
+  background-color: #D4AF37;
+  color: #0B0B0B;
+  border: none;
+  padding: 1rem 2.5rem;
+  border-radius: 2rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 0 rgba(212, 175, 55, 0);
+  align-self: flex-start;
+}
+
+.button:hover {
+  transform: scale(1.03);
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+}
+
+.scrollIndicator {
+  position: fixed;
+  right: 5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  z-index: 20;
+}
+
+.scrollText {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.4);
+  text-transform: uppercase;
+}
+
+.scrollLine {
+  width: 1px;
+  height: 80px;
+  background: rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.scrollLineActive {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #D4AF37;
+}
+
+.canvasWrapper {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 60%;
+  height: 100%;
+  z-index: 10;
+}

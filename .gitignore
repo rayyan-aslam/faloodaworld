@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# local environment files
+.env.local
+.env.*.local
+
+# Vercel
+.vercel/
+
+# temporary files
+_temp_images/
+
+tsconfig.tsbuildinfo
