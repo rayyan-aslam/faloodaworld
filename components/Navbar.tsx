@@ -1,12 +1,13 @@
 "use client";
-import React, { useState, useRef, useEffect } from "react";
-import { m as motion, AnimatePresence } from "framer-motion";
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCartStore } from "@/store/cartStore";
 import { useAuth } from "./AuthContext";
 
+// ─── Navigation links ─────────────────────────────────────────────────────────
 const navLinks = [
   { name: "Home",      href: "/" },
   { name: "Menu",      href: "/menu" },
@@ -14,19 +15,72 @@ const navLinks = [
   { name: "Cakes",     href: "/cakes" },
 ];
 
+// ─── Cart icon ────────────────────────────────────────────────────────────────
+function CartIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+    </svg>
+  );
+}
+
+// ─── Person icon ──────────────────────────────────────────────────────────────
+function PersonIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+    </svg>
+  );
+}
+
+// ─── Sign-out icon ────────────────────────────────────────────────────────────
+function SignOutIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
+    </svg>
+  );
+}
+
+// ─── Arrow icon ───────────────────────────────────────────────────────────────
+function ArrowRightIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+    </svg>
+  );
+}
+
+// ─── Main Component ────────────────────────────────────────────────────────────
 export default function Navbar() {
-  const pathname = usePathname();
+  const pathname   = usePathname();
+  const prefersReducedMotion = useReducedMotion();
+
+  // Light mode is for cakes & checkout (they have white/light bg)
   const isLight = pathname === "/cakes" || pathname === "/checkout";
+
   const { toggleCart: toggleCakeCart, items: cakeItems } = useCartStore();
   const { user, openAuthModal, signOut } = useAuth();
 
   const totalCakeItems = cakeItems.reduce((acc, item) => acc + item.quantity, 0);
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [dropdownOpen,   setDropdownOpen]   = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [scrolled,       setScrolled]       = useState(false);
 
-  // Close dropdown when clicking outside
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const navRef      = useRef<HTMLElement>(null);
+
+  // ── Scroll detection ────────────────────────────────────────────────────────
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    // Run once on mount to handle refresh-at-scroll-position
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // ── Close dropdown on outside click ────────────────────────────────────────
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -37,116 +91,218 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  // Close mobile menu on route change
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
+  // ── Close mobile menu on route change ──────────────────────────────────────
+  useEffect(() => { setMobileMenuOpen(false); }, [pathname]);
 
-  // Lock body scroll when mobile menu is open
+  // ── Body scroll lock when mobile menu is open ───────────────────────────────
   useEffect(() => {
     document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [mobileMenuOpen]);
 
-  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
-  const displayName = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? user?.email?.split("@")[0] ?? "Account";
+  // ── Close menu on Escape ────────────────────────────────────────────────────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setMobileMenuOpen(false); setDropdownOpen(false); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
-  // ─── Hamburger bar variants ────────────────────────────────────────────────
+  const avatarUrl    = user?.user_metadata?.avatar_url as string | undefined;
+  const displayName  = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0]
+                     ?? user?.email?.split("@")[0]
+                     ?? "Account";
+
+  // ── Computed nav background ─────────────────────────────────────────────────
+  // Light pages always use a solid white-ish bg
+  // Dark pages: transparent at top → slightly more opaque after scrolling
+  const darkBg   = scrolled ? "bg-arya-bg/92 border-b border-white/[0.07]" : "bg-transparent border-b border-transparent";
+  const lightBg  = "bg-white/92 backdrop-blur-xl border-b border-stone-200/60";
+  const navBg    = isLight ? lightBg : darkBg;
+
+  // ── Hamburger animation variants ────────────────────────────────────────────
   const topBar = {
-    closed: { rotate: 0,  y: 0,       opacity: 1 },
-    open:   { rotate: 45, y: 7,       opacity: 1 },
+    closed: { rotate: 0,  translateY: 0,  opacity: 1 },
+    open:   { rotate: 45, translateY: 7,  opacity: 1 },
   };
   const midBar = {
-    closed: { opacity: 1, scaleX: 0.75 },
-    open:   { opacity: 0, scaleX: 0   },
+    closed: { opacity: 1, scaleX: 1   },
+    open:   { opacity: 0, scaleX: 0.3 },
   };
   const botBar = {
-    closed: { rotate: 0,   y: 0,  opacity: 1 },
-    open:   { rotate: -45, y: -7, opacity: 1 },
+    closed: { rotate: 0,   translateY: 0,  opacity: 1 },
+    open:   { rotate: -45, translateY: -7, opacity: 1 },
   };
 
-  // ─── Shared nav class ──────────────────────────────────────────────────────
-  const navClass = isLight
-    ? "bg-white/90 backdrop-blur-md border-b border-stone-200/60 shadow-sm"
-    : "bg-arya-bg/80 backdrop-blur-md border-b border-white/5";
+  const easeOut = [0.16, 1, 0.3, 1] as const;
 
   return (
     <>
+      {/* ════════════════════════════════════════════════════════════════════
+          NAV BAR
+      ════════════════════════════════════════════════════════════════════ */}
       <motion.nav
-        initial={{ opacity: 0, y: -20 }}
+        ref={navRef as React.RefObject<HTMLElement>}
+        role="navigation"
+        aria-label="Main navigation"
+        initial={{ opacity: 0, y: prefersReducedMotion ? 0 : -12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        className={`fixed top-0 left-0 w-full z-50 px-5 sm:px-8 md:px-16 lg:px-24 flex items-center justify-between h-16 md:h-20 ${navClass}`}
+        transition={{ duration: 0.5, ease: easeOut }}
+        className={[
+          "fixed top-0 left-0 right-0 z-50",
+          "flex items-center justify-between",
+          "h-16 md:h-[72px]",
+          "px-5 sm:px-8 md:px-12 lg:px-20",
+          // backdrop always applied — opacity transitions via bg class
+          "backdrop-blur-md",
+          "transition-[background-color,border-color] duration-300 ease-out",
+          navBg,
+        ].join(" ")}
       >
-        {/* ── Logo ── */}
-        <Link href="/" className="flex items-center shrink-0">
+        {/* ── Logo ──────────────────────────────────────────────────────── */}
+        <Link
+          href="/"
+          className="flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold rounded-sm"
+          aria-label="Arya Falooda World — home"
+        >
           <Image
             src={isLight ? "/logo-light.png" : "/logo.png"}
             alt="Arya Falooda World"
-            width={160}
-            height={64}
-            className="h-10 md:h-14 lg:h-16 w-auto object-contain"
+            width={150}
+            height={60}
+            className="h-9 md:h-12 w-auto object-contain"
             priority
           />
         </Link>
 
-        {/* ── Desktop: centre links ── */}
-        <div className="hidden md:flex items-center gap-10">
+        {/* ── Desktop: centre nav links ──────────────────────────────────── */}
+        <div
+          className="hidden md:flex items-center gap-8 lg:gap-10"
+          role="list"
+        >
           {navLinks.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`group relative font-sans text-sm tracking-widest uppercase transition-colors duration-300
-                  ${isLight
-                    ? `${active ? "text-rose-500" : "text-stone-600 hover:text-rose-500"}`
-                    : `${active ? "text-arya-gold" : "text-arya-text-muted hover:text-arya-text"}`
-                  }`}
+                role="listitem"
+                className={[
+                  "group relative py-1",
+                  "font-sans text-[11px] tracking-[0.18em] uppercase font-medium",
+                  "transition-colors duration-200",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold rounded-sm",
+                  isLight
+                    ? active ? "text-rose-500" : "text-stone-500 hover:text-stone-800"
+                    : active ? "text-arya-text" : "text-arya-text-muted hover:text-arya-text",
+                ].join(" ")}
               >
                 {link.name}
-                <span className={`absolute -bottom-1.5 left-0 w-full h-[1px] origin-center scale-x-0 group-hover:scale-x-100 transition-transform duration-500
-                  ${isLight ? "bg-rose-400" : "bg-arya-gold shadow-[0_0_8px_rgba(201,149,62,0.6)]"}`} />
+
+                {/* Active dot — rendered when active */}
+                {active && (
+                  <motion.span
+                    layoutId="nav-active-dot"
+                    className={[
+                      "absolute -bottom-[3px] left-1/2 -translate-x-1/2",
+                      "w-[3px] h-[3px] rounded-full",
+                      isLight ? "bg-rose-500" : "bg-arya-gold",
+                    ].join(" ")}
+                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                  />
+                )}
+
+                {/* Hover underline — always present, scales in on hover */}
+                <span
+                  className={[
+                    "absolute bottom-0 left-0 w-full h-[1px]",
+                    "origin-left scale-x-0 group-hover:scale-x-100",
+                    "transition-transform duration-200 ease-out",
+                    isLight ? "bg-stone-400" : "bg-arya-text/30",
+                    active ? "hidden" : "",
+                  ].join(" ")}
+                />
               </Link>
             );
           })}
         </div>
 
-        {/* ── Right cluster (desktop + mobile) ── */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        {/* ── Right cluster ─────────────────────────────────────────────── */}
+        <div className="flex items-center gap-0.5 sm:gap-1">
 
-          {/* Cart */}
+          {/* Cart button */}
           <button
             onClick={toggleCakeCart}
-            className="relative p-2 group"
-            aria-label="Toggle Cart"
+            className={[
+              "relative flex items-center justify-center",
+              "w-10 h-10 md:w-11 md:h-11 rounded-lg",
+              "transition-colors duration-200",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+              isLight ? "hover:bg-stone-100" : "hover:bg-white/5",
+            ].join(" ")}
+            aria-label={`Open cart${totalCakeItems > 0 ? `, ${totalCakeItems} item${totalCakeItems !== 1 ? "s" : ""}` : ""}`}
           >
-            <svg
-              className={`w-5 h-5 sm:w-6 sm:h-6 transition-colors ${isLight ? "text-stone-800 group-hover:text-rose-500" : "text-arya-text group-hover:text-arya-gold"}`}
-              fill="none" viewBox="0 0 24 24" stroke="currentColor"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-            </svg>
+            <CartIcon
+              className={[
+                "w-5 h-5 transition-colors duration-200",
+                isLight ? "text-stone-700 group-hover:text-stone-900" : "text-arya-text/80 hover:text-arya-text",
+              ].join(" ")}
+            />
+            {/* Badge */}
             {totalCakeItems > 0 && (
-              <span className={`absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 text-[10px] sm:text-[11px] flex items-center justify-center rounded-full font-bold shadow-md
-                ${isLight ? "bg-rose-500 text-white" : "bg-arya-gold text-arya-bg"}`}>
-                {totalCakeItems}
-              </span>
+              <motion.span
+                key={totalCakeItems}
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                className={[
+                  "absolute top-1 right-1",
+                  "min-w-[16px] h-4 px-[3px]",
+                  "flex items-center justify-center",
+                  "rounded-full text-[9px] font-bold leading-none",
+                  isLight ? "bg-rose-500 text-white" : "bg-arya-gold text-arya-bg",
+                ].join(" ")}
+                aria-hidden="true"
+              >
+                {totalCakeItems > 9 ? "9+" : totalCakeItems}
+              </motion.span>
             )}
           </button>
 
-          {/* Auth — desktop: full button / mobile: icon or avatar */}
+          {/* ── Auth cluster ──────────────────────────────────────────────── */}
           {user ? (
+            /* Logged-in: avatar + dropdown */
             <div ref={dropdownRef} className="relative">
               <button
                 onClick={() => setDropdownOpen(v => !v)}
-                className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-rose-400/50 transition-all duration-200"
                 aria-label="Account menu"
+                aria-expanded={dropdownOpen}
+                aria-haspopup="menu"
+                className={[
+                  "flex items-center justify-center w-10 h-10 md:w-11 md:h-11",
+                  "rounded-lg transition-colors duration-200",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+                  isLight ? "hover:bg-stone-100" : "hover:bg-white/5",
+                ].join(" ")}
               >
                 {avatarUrl ? (
-                  <Image src={avatarUrl} alt={displayName} width={32} height={32} className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border-2 border-rose-300" />
+                  <Image
+                    src={avatarUrl}
+                    alt={displayName}
+                    width={28}
+                    height={28}
+                    className="w-7 h-7 rounded-full object-cover ring-1 ring-white/10"
+                  />
                 ) : (
-                  <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-bold text-sm ${isLight ? "bg-rose-100 text-rose-600" : "bg-arya-surface text-arya-gold border border-white/10"}`}>
+                  <div
+                    className={[
+                      "w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold",
+                      isLight
+                        ? "bg-rose-100 text-rose-600"
+                        : "bg-arya-surface text-arya-gold border border-white/10",
+                    ].join(" ")}
+                  >
                     {displayName[0].toUpperCase()}
                   </div>
                 )}
@@ -155,24 +311,45 @@ export default function Navbar() {
               <AnimatePresence>
                 {dropdownOpen && (
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-stone-100 overflow-hidden z-[60]"
+                    role="menu"
+                    aria-label="Account options"
+                    initial={{ opacity: 0, scale: 0.97, y: -6 }}
+                    animate={{ opacity: 1, scale: 1,    y: 0  }}
+                    exit={{   opacity: 0, scale: 0.97, y: -6  }}
+                    transition={{ duration: 0.18, ease: easeOut }}
+                    className={[
+                      "absolute right-0 top-full mt-2 w-52 rounded-xl overflow-hidden z-[60]",
+                      "ring-1",
+                      isLight
+                        ? "bg-white ring-stone-200/80 shadow-lg shadow-black/5"
+                        : "bg-arya-surface ring-white/10 shadow-xl shadow-black/40",
+                    ].join(" ")}
                   >
-                    <div className="px-4 py-3 border-b border-stone-100">
-                      <p className="font-sans font-semibold text-sm text-stone-800 truncate">{displayName}</p>
-                      <p className="font-sans text-xs text-stone-400 truncate">{user.email}</p>
+                    <div className={[
+                      "px-4 py-3",
+                      isLight ? "border-b border-stone-100" : "border-b border-white/5",
+                    ].join(" ")}>
+                      <p className={`font-sans font-medium text-sm truncate ${isLight ? "text-stone-800" : "text-arya-text"}`}>
+                        {displayName}
+                      </p>
+                      <p className={`font-sans text-xs truncate mt-0.5 ${isLight ? "text-stone-400" : "text-arya-text-muted"}`}>
+                        {user.email}
+                      </p>
                     </div>
                     <div className="py-1">
                       <button
+                        role="menuitem"
                         onClick={async () => { setDropdownOpen(false); await signOut(); }}
-                        className="w-full text-left px-4 py-2.5 font-sans text-sm text-stone-600 hover:bg-rose-50 hover:text-rose-600 transition-colors flex items-center gap-2"
+                        className={[
+                          "w-full text-left px-4 py-2.5",
+                          "font-sans text-sm transition-colors duration-150",
+                          "flex items-center gap-2.5",
+                          isLight
+                            ? "text-stone-600 hover:bg-stone-50 hover:text-rose-600"
+                            : "text-arya-text-muted hover:bg-white/5 hover:text-arya-text",
+                        ].join(" ")}
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
-                        </svg>
+                        <SignOutIcon className="w-4 h-4 shrink-0" />
                         Sign Out
                       </button>
                     </div>
@@ -182,179 +359,248 @@ export default function Navbar() {
             </div>
           ) : (
             <>
-              {/* Desktop: pill button */}
-              <motion.button
-                whileHover={{ y: -2 }}
-                onClick={openAuthModal}
-                className={`hidden md:flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded-lg text-xs font-sans tracking-widest uppercase transition-all duration-300 ${
-                  isLight
-                    ? "bg-rose-500 text-white hover:bg-rose-600 shadow-[0_0_14px_rgba(244,63,94,0.3)] rounded-full"
-                    : "border border-white/10 text-arya-text hover:border-arya-gold hover:text-arya-gold"
-                }`}
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                </svg>
-                Sign In
-              </motion.button>
-
-              {/* Mobile: person icon only */}
+              {/* Desktop sign-in button */}
               <button
                 onClick={openAuthModal}
-                className="md:hidden p-2 group min-h-[44px]"
-                aria-label="Sign In"
+                className={[
+                  "hidden md:flex items-center gap-1.5",
+                  "px-4 py-2 ml-1 rounded-lg",
+                  "text-[11px] font-sans tracking-[0.15em] uppercase font-medium",
+                  "transition-all duration-200",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+                  isLight
+                    ? "text-rose-500 border border-rose-200 hover:bg-rose-50"
+                    : "text-arya-text-muted border border-white/10 hover:text-arya-text hover:border-arya-text-muted",
+                ].join(" ")}
               >
-                <svg
-                  className={`w-5 h-5 transition-colors ${isLight ? "text-stone-800 group-hover:text-rose-500" : "text-arya-text-muted group-hover:text-arya-text"}`}
-                  fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                </svg>
+                <PersonIcon className="w-3.5 h-3.5" />
+                Sign In
+              </button>
+
+              {/* Mobile sign-in icon */}
+              <button
+                onClick={openAuthModal}
+                aria-label="Sign In"
+                className={[
+                  "md:hidden flex items-center justify-center w-10 h-10 rounded-lg",
+                  "transition-colors duration-200",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+                  isLight ? "hover:bg-stone-100" : "hover:bg-white/5",
+                ].join(" ")}
+              >
+                <PersonIcon
+                  className={`w-5 h-5 ${isLight ? "text-stone-700" : "text-arya-text-muted"}`}
+                />
               </button>
             </>
           )}
 
-          {/* ── Hamburger toggle (mobile only) ── */}
+          {/* ── Hamburger (mobile only) ────────────────────────────────── */}
           <button
             onClick={() => setMobileMenuOpen(v => !v)}
-            className="md:hidden relative p-2 flex flex-col items-center justify-center gap-0 w-10 h-10"
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-drawer"
+            className={[
+              "md:hidden relative flex items-center justify-center w-10 h-10 rounded-lg",
+              "transition-colors duration-200",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+              isLight ? "hover:bg-stone-100" : "hover:bg-white/5",
+            ].join(" ")}
           >
-            <motion.span
-              variants={topBar}
-              animate={mobileMenuOpen ? "open" : "closed"}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`block absolute w-6 h-[1.5px] origin-center ${isLight ? "bg-stone-800" : "bg-arya-text"}`}
-              style={{ top: "calc(50% - 3.5px)" }}
-            />
-            <motion.span
-              variants={midBar}
-              animate={mobileMenuOpen ? "open" : "closed"}
-              transition={{ duration: 0.2 }}
-              className={`block absolute w-[18px] h-[1.5px] origin-right ${isLight ? "bg-stone-800" : "bg-arya-text"}`}
-              style={{ top: "calc(50% - 0.75px)" }}
-            />
-            <motion.span
-              variants={botBar}
-              animate={mobileMenuOpen ? "open" : "closed"}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`block absolute w-6 h-[1.5px] origin-center ${isLight ? "bg-stone-800" : "bg-arya-text"}`}
-              style={{ top: "calc(50% + 3.5px)" }}
-            />
+            <span className="sr-only">{mobileMenuOpen ? "Close menu" : "Open menu"}</span>
+            {/* Three bars, animated */}
+            <span className="relative w-5 h-4 flex flex-col justify-between" aria-hidden="true">
+              <motion.span
+                variants={topBar}
+                animate={mobileMenuOpen ? "open" : "closed"}
+                transition={{ duration: 0.28, ease: easeOut }}
+                className={`block w-full h-[1.5px] rounded-full origin-center ${isLight ? "bg-stone-800" : "bg-arya-text"}`}
+              />
+              <motion.span
+                variants={midBar}
+                animate={mobileMenuOpen ? "open" : "closed"}
+                transition={{ duration: 0.2 }}
+                className={`block w-[75%] h-[1.5px] rounded-full origin-left ${isLight ? "bg-stone-800" : "bg-arya-text"}`}
+              />
+              <motion.span
+                variants={botBar}
+                animate={mobileMenuOpen ? "open" : "closed"}
+                transition={{ duration: 0.28, ease: easeOut }}
+                className={`block w-full h-[1.5px] rounded-full origin-center ${isLight ? "bg-stone-800" : "bg-arya-text"}`}
+              />
+            </span>
           </button>
         </div>
       </motion.nav>
 
-      {/* ── Mobile Drawer ─────────────────────────────────────────────────── */}
+      {/* ════════════════════════════════════════════════════════════════════
+          MOBILE DRAWER
+      ════════════════════════════════════════════════════════════════════ */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
             {/* Backdrop */}
             <motion.div
-              key="backdrop"
+              key="mobile-backdrop"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.22 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
+              className="fixed inset-0 z-40 md:hidden"
+              style={{
+                background: isLight
+                  ? "rgba(0,0,0,0.25)"
+                  : "rgba(0,0,0,0.65)",
+                backdropFilter: "blur(4px)",
+                WebkitBackdropFilter: "blur(4px)",
+              }}
+              aria-hidden="true"
             />
 
-            {/* Slide-down panel */}
+            {/* Drawer panel */}
             <motion.div
-              key="drawer"
-              initial={{ opacity: 0, y: -16 }}
+              key="mobile-drawer"
+              id="mobile-nav-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed top-16 left-0 w-full z-50 md:hidden border-b overflow-hidden
-                ${isLight
-                  ? "bg-white/95 backdrop-blur-xl border-stone-200/60"
-                  : "bg-[#050505]/95 backdrop-blur-xl border-white/10"
-                }`}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: easeOut }}
+              className={[
+                "fixed left-0 right-0 z-50 md:hidden",
+                "top-16 md:top-[72px]",
+                "border-b overflow-hidden",
+                isLight
+                  ? "bg-white/96 backdrop-blur-xl border-stone-200/50"
+                  : "bg-arya-bg/96 backdrop-blur-xl border-white/[0.06]",
+              ].join(" ")}
             >
-              <nav className="flex flex-col px-6 pt-6 pb-8 gap-1">
-                {navLinks.map((link, i) => {
-                  const active = pathname === link.href;
-                  return (
-                    <motion.div
-                      key={link.href}
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.3, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                      <Link
-                        href={link.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center justify-between w-full py-4 border-b font-sans text-base tracking-widest uppercase transition-colors duration-200
-                          ${isLight
-                            ? `${active ? "text-rose-500 border-rose-100" : "text-stone-700 border-stone-100 hover:text-rose-500"}`
-                            : `${active ? "text-arya-gold border-white/10" : "text-arya-text-muted border-white/5 hover:text-arya-text"}`
-                          }`}
+              <nav
+                aria-label="Mobile navigation"
+                className="flex flex-col px-5 pt-4 pb-6"
+              >
+                {/* Nav links */}
+                <ul className="flex flex-col" role="list">
+                  {navLinks.map((link, i) => {
+                    const active = pathname === link.href;
+                    return (
+                      <motion.li
+                        key={link.href}
+                        role="listitem"
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.25, delay: i * 0.04, ease: easeOut }}
                       >
-                        <span>{link.name}</span>
-                        <svg
-                          className={`w-4 h-4 opacity-40 ${active ? "opacity-100" : ""}`}
-                          fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                        <Link
+                          href={link.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={[
+                            "flex items-center justify-between w-full",
+                            "py-4 border-b",
+                            "font-sans text-[13px] tracking-[0.14em] uppercase font-medium",
+                            "transition-colors duration-150",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+                            isLight
+                              ? active
+                                ? "text-rose-500 border-rose-100/70"
+                                : "text-stone-600 border-stone-100 hover:text-stone-900"
+                              : active
+                                ? "text-arya-gold border-white/[0.07]"
+                                : "text-arya-text-muted border-white/[0.05] hover:text-arya-text",
+                          ].join(" ")}
                         >
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                        </svg>
-                      </Link>
-                    </motion.div>
-                  );
-                })}
+                          <span>{link.name}</span>
+                          <ArrowRightIcon
+                            className={[
+                              "w-3.5 h-3.5 transition-transform duration-150",
+                              active ? "opacity-100" : "opacity-30",
+                            ].join(" ")}
+                          />
+                        </Link>
+                      </motion.li>
+                    );
+                  })}
+                </ul>
 
-                {/* Sign in CTA (only when not logged in) */}
-                {!user && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: navLinks.length * 0.05 + 0.05 }}
-                    className="pt-6"
-                  >
+                {/* Footer: sign-in or user */}
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: navLinks.length * 0.04 + 0.04 }}
+                  className="mt-5"
+                >
+                  {!user ? (
                     <button
                       onClick={() => { setMobileMenuOpen(false); openAuthModal(); }}
-                      className={`w-full py-3.5 min-h-[44px] rounded-lg font-sans text-sm tracking-widest uppercase transition-all duration-300
-                        ${isLight
-                          ? "bg-rose-500 text-white hover:bg-rose-600 rounded-full font-bold"
-                          : "border border-white/10 text-arya-text hover:border-arya-gold hover:text-arya-gold"
-                        }`}
+                      className={[
+                        "w-full flex items-center justify-center gap-2",
+                        "min-h-[48px] rounded-xl",
+                        "font-sans text-[11px] tracking-[0.15em] uppercase font-medium",
+                        "transition-all duration-200",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+                        isLight
+                          ? "bg-rose-500 text-white hover:bg-rose-600"
+                          : "border border-white/10 text-arya-text-muted hover:text-arya-text hover:border-arya-text-muted",
+                      ].join(" ")}
                     >
+                      <PersonIcon className="w-4 h-4" />
                       Sign In / Create Account
                     </button>
-                  </motion.div>
-                )}
-
-                {/* Signed-in: show name + sign out */}
-                {user && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: navLinks.length * 0.05 + 0.05 }}
-                    className="pt-6 flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-3">
-                      {avatarUrl ? (
-                        <Image src={avatarUrl} alt={displayName} width={36} height={36} className="w-9 h-9 rounded-full object-cover border-2 border-rose-300" />
-                      ) : (
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm ${isLight ? "bg-rose-100 text-rose-600" : "bg-orange/20 text-orange"}`}>
-                          {displayName[0].toUpperCase()}
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {avatarUrl ? (
+                          <Image
+                            src={avatarUrl}
+                            alt={displayName}
+                            width={36}
+                            height={36}
+                            className="w-9 h-9 rounded-full object-cover shrink-0 ring-1 ring-white/10"
+                          />
+                        ) : (
+                          <div
+                            className={[
+                              "w-9 h-9 rounded-full flex items-center justify-center shrink-0",
+                              "text-sm font-semibold",
+                              isLight
+                                ? "bg-rose-100 text-rose-600"
+                                : "bg-arya-surface text-arya-gold border border-white/10",
+                            ].join(" ")}
+                          >
+                            {displayName[0].toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className={`font-sans font-medium text-sm truncate ${isLight ? "text-stone-800" : "text-arya-text"}`}>
+                            {displayName}
+                          </p>
+                          <p className="font-sans text-xs truncate text-arya-text-muted">
+                            {user.email}
+                          </p>
                         </div>
-                      )}
-                      <div>
-                        <p className={`font-sans font-semibold text-sm ${isLight ? "text-stone-800" : "text-white"}`}>{displayName}</p>
-                        <p className="font-sans text-xs text-stone-400 truncate max-w-[180px]">{user.email}</p>
                       </div>
+                      <button
+                        onClick={async () => { setMobileMenuOpen(false); await signOut(); }}
+                        className={[
+                          "shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg",
+                          "text-xs font-sans tracking-widest uppercase",
+                          "transition-colors duration-200",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-arya-gold",
+                          isLight
+                            ? "text-stone-400 hover:text-rose-500"
+                            : "text-arya-text-muted hover:text-arya-text",
+                        ].join(" ")}
+                      >
+                        <SignOutIcon className="w-4 h-4" />
+                        <span className="hidden xs:inline">Out</span>
+                      </button>
                     </div>
-                    <button
-                      onClick={async () => { setMobileMenuOpen(false); await signOut(); }}
-                      className="text-xs font-sans font-semibold tracking-widest uppercase text-stone-400 hover:text-rose-500 transition-colors"
-                    >
-                      Sign Out
-                    </button>
-                  </motion.div>
-                )}
+                  )}
+                </motion.div>
               </nav>
             </motion.div>
           </>
